@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="Journal Sync — personal local-network video journal uploader." />
+  <title>JOURNAL SYNC</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="14" height="12" rx="2.5"></rect>
+            <path d="M16 10l5-3v10l-5-3z"></path>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">100-Day Video Challenge</p>
+          <h1 class="app-title">JOURNAL SYNC</h1>
+        </div>
+      </div>
+
+      <section class="status-card" aria-label="Server connection status">
+        <div class="status-row">
+          <div class="status-indicator-group">
+            <span id="status-dot" class="status-dot status-checking" aria-hidden="true"></span>
+            <div>
+              <p class="status-label">Server Connection</p>
+              <p id="connection-status-text" class="status-value" role="status" aria-live="polite">
+                Checking server...
+              </p>
+            </div>
+          </div>
+          <button id="refresh-status-btn" type="button" class="btn-secondary">
+            Check
+          </button>
+        </div>
+        <p id="connection-meta" class="status-meta">Endpoint: <code>GET /api/health</code></p>
+        <p id="offline-banner" class="offline-banner" role="status" hidden>
+          Laptop offline — cached app shell active. Videos you select can be queued locally and will sync automatically when the laptop is reachable.
+        </p>
+      </section>
+    </header>
+
+    <main class="app-main">
+      <section class="card auth-card" aria-labelledby="auth-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="auth-heading" class="card-title">Upload Access</h2>
+            <p id="auth-subtitle" class="card-subtitle">Enter your server upload token to unlock uploads.</p>
+          </div>
+          <span id="auth-badge" class="status-pill status-pill-locked">Locked</span>
+        </div>
+
+        <form id="auth-form" class="auth-form" autocomplete="off">
+          <label for="upload-token-input" class="sr-only">Upload Token</label>
+          <div class="auth-input-row">
+            <input
+              id="upload-token-input"
+              type="password"
+              class="text-input"
+              placeholder="Paste Bearer upload token"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+            <button id="save-token-btn" type="submit" class="btn-secondary">
+              Verify
+            </button>
+          </div>
+          <p class="field-hint">Saved locally on this device and sent over HTTPS.</p>
+        </form>
+
+        <div id="auth-active-row" class="auth-active-row" hidden>
+          <p id="auth-active-text" class="auth-active-text">Token verified and saved on this device.</p>
+          <button id="clear-token-btn" type="button" class="btn-secondary btn-danger-outline">
+            Clear Token
+          </button>
+        </div>
+
+        <p id="auth-feedback" class="inline-feedback" role="alert" hidden></p>
+      </section>
+
+      <nav class="view-tabs view-tabs-3" role="tablist" aria-label="Journal Sync Views">
+        <button
+          id="nav-upload-btn"
+          type="button"
+          class="view-tab is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="upload-view"
+        >
+          Upload
+        </button>
+        <button
+          id="nav-queue-btn"
+          type="button"
+          class="view-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="queue-view"
+        >
+          Queue
+        </button>
+        <button
+          id="nav-history-btn"
+          type="button"
+          class="view-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="history-view"
+        >
+          Journey
+        </button>
+      </nav>
+
+      <section id="upload-view" class="card upload-card" role="tabpanel" aria-labelledby="nav-upload-btn">
+        <div class="card-header">
+          <div>
+            <h2 id="upload-heading" class="card-title">Journal Upload</h2>
+            <p class="card-subtitle">Select today's MP4 recording to archive on Windows.</p>
+          </div>
+          <span id="next-day-badge" class="phase-badge phase-badge-unverified">Next: Unverified</span>
+        </div>
+
+        <input
+          id="video-file-input"
+          type="file"
+          accept="video/mp4,.mp4"
+          hidden
+        />
+
+        <div class="day-selector-panel">
+          <div class="day-selector-row">
+            <label for="journal-day-select" class="day-selector-label">Journal Day</label>
+            <select id="journal-day-select" class="day-select" aria-label="Journal Day"></select>
+          </div>
+          <div class="day-selector-summary">
+            <span>Selected: <strong id="selected-day-label">Unverified</strong></span>
+            <span>Target: <code id="target-filename-preview">Auto-assign when laptop connects</code></span>
+          </div>
+          <p id="day-availability-note" class="day-availability-note is-unverified" role="status">
+            Connect to laptop to confirm available days.
+          </p>
+          <div class="recording-date-row">
+            <label for="recording-date-input" class="day-selector-label">Recording Date</label>
+            <div class="recording-date-controls">
+              <input
+                id="recording-date-input"
+                type="date"
+                class="date-input"
+                aria-label="Recording Date (optional)"
+              />
+              <button id="clear-recording-date-btn" type="button" class="btn-secondary btn-compact">
+                Clear
+              </button>
+            </div>
+          </div>
+          <p class="field-hint">Optional — defaults to today. Clear if the recording date is unknown.</p>
+        </div>
+
+        <div id="picker-panel" class="dropzone-panel">
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4"></path>
+              <path d="m7 9 5-5 5 5"></path>
+              <path d="M20 16.5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 16.5"></path>
+            </svg>
+          </div>
+          <p id="picker-title" class="dropzone-title">Choose a recording to upload</p>
+          <p id="picker-note" class="dropzone-note">
+            Accepts MP4 videos up to <span id="max-upload-label">2048 MB</span>. Upload starts only when you tap Upload Video.
+          </p>
+
+          <button
+            id="select-video-btn"
+            type="button"
+            class="btn-primary"
+          >
+            Select Video
+          </button>
+        </div>
+
+        <div id="selected-file-panel" class="selected-file-panel" hidden>
+          <div class="selected-file-meta">
+            <p class="selected-label">Selected Recording</p>
+            <p id="selected-filename" class="selected-filename"></p>
+            <p id="selected-filesize" class="selected-filesize"></p>
+          </div>
+
+          <div class="action-row">
+            <button id="upload-video-btn" type="button" class="btn-primary">
+              Upload Video
+            </button>
+            <button id="queue-video-btn" type="button" class="btn-secondary" hidden>
+              Queue for Later Sync
+            </button>
+            <button id="clear-selection-btn" type="button" class="btn-secondary">
+              Change / Clear
+            </button>
+            <button id="cancel-upload-btn" type="button" class="btn-danger" hidden>
+              Cancel Upload
+            </button>
+          </div>
+        </div>
+
+        <div id="queue-queued-panel" class="queue-notice-panel" role="status" aria-live="polite" hidden>
+          <p class="queue-notice-title">Waiting for laptop</p>
+          <p id="queue-queued-text" class="queue-notice-detail"></p>
+          <div class="action-row">
+            <button id="open-queue-from-notice-btn" type="button" class="btn-secondary">
+              View Queue
+            </button>
+            <button id="queue-another-btn" type="button" class="btn-primary">
+              Select Another Video
+            </button>
+          </div>
+        </div>
+
+        <div id="success-panel" class="success-panel" role="status" aria-live="polite" hidden>
+          <p class="success-kicker">SUCCESS!</p>
+          <p id="success-headline" class="success-headline"></p>
+          <p id="success-filename" class="success-detail"></p>
+          <p id="success-size" class="success-detail"></p>
+          <button id="upload-another-btn" type="button" class="btn-primary">
+            Upload Another Video
+          </button>
+        </div>
+
+        <div id="upload-error-banner" class="error-banner" role="alert" hidden></div>
+
+        <div class="progress-section" aria-label="Upload progress">
+          <div class="progress-header">
+            <span class="progress-label">Upload Progress</span>
+            <span id="progress-percent" class="progress-percent">0%</span>
+          </div>
+          <div
+            id="progress-track"
+            class="progress-track"
+            role="progressbar"
+            aria-valuenow="0"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Upload progress"
+          >
+            <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <p id="progress-status" class="progress-status">Idle — select an MP4 video to begin.</p>
+        </div>
+
+        <div id="upload-queue-reminder" class="queue-reminder-bar" hidden>
+          <span id="upload-queue-reminder-text"></span>
+          <button id="reminder-open-queue-btn" type="button" class="btn-secondary btn-compact">
+            Open Queue
+          </button>
+        </div>
+      </section>
+
+      <section id="queue-view" class="queue-view" role="tabpanel" aria-labelledby="nav-queue-btn" hidden>
+        <section class="card queue-overview-card" aria-labelledby="queue-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="queue-heading" class="card-title">Offline Upload Queue</h2>
+              <p class="card-subtitle">Videos stored on this device sync automatically when your laptop is reachable.</p>
+            </div>
+          </div>
+
+          <div class="stats-grid queue-stats-grid">
+            <div class="stat-tile">
+              <span class="stat-label">Pending</span>
+              <strong id="queue-pending-count" class="stat-value">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Local Storage</span>
+              <strong id="queue-storage-used" class="stat-value">0 bytes</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Last Sync</span>
+              <strong id="queue-last-sync" class="stat-value stat-value-sm">Never</strong>
+            </div>
+          </div>
+
+          <div class="queue-toolbar">
+            <button id="sync-queue-btn" type="button" class="btn-primary">
+              Sync Now
+            </button>
+            <button id="clear-completed-btn" type="button" class="btn-secondary">
+              Clear Completed
+            </button>
+          </div>
+
+          <p id="queue-sync-feedback" class="field-hint" hidden></p>
+          <p class="field-hint">
+            Sync runs automatically while Journal Sync is open or brought to the foreground. Browsers cannot guarantee background uploads while completely closed.
+          </p>
+        </section>
+
+        <section class="card queue-list-card" aria-labelledby="queue-items-heading">
+          <div class="card-header">
+            <div>
+              <h3 id="queue-items-heading" class="card-title">Queued Videos</h3>
+              <p class="card-subtitle">Pending videos are never removed until the laptop confirms saving them.</p>
+            </div>
+          </div>
+
+          <p id="queue-empty-note" class="field-hint">No videos in the local queue.</p>
+          <div id="queue-list" class="queue-list"></div>
+        </section>
+      </section>
+
+      <section id="history-view" class="history-view" role="tabpanel" aria-labelledby="nav-history-btn" hidden>
+        <div id="history-locked-panel" class="card history-state-card" hidden>
+          <p id="history-locked-title" class="dropzone-title">Verify upload access to view your journey</p>
+          <p id="history-locked-note" class="dropzone-note">Enter your Bearer upload token above to load progress, the 100-day grid, and your timeline.</p>
+        </div>
+
+        <div id="history-loading-panel" class="card history-state-card" hidden>
+          <p class="dropzone-title">Loading 100-Day Journey...</p>
+          <p class="dropzone-note">Reconciling archived recordings and timeline metadata.</p>
+        </div>
+
+        <div id="history-error-panel" class="card history-state-card" hidden>
+          <p id="history-error-text" class="error-banner" role="alert"></p>
+          <button id="history-retry-btn" type="button" class="btn-secondary">Retry</button>
+        </div>
+
+        <div id="history-content" class="history-content" hidden>
+          <section class="card progress-overview-card" aria-labelledby="journey-progress-heading">
+            <div class="card-header">
+              <div>
+                <h2 id="journey-progress-heading" class="card-title">100-Day Journey</h2>
+                <p id="journey-subtitle" class="card-subtitle">Track genuine challenge days, gaps, and recording dates.</p>
+              </div>
+              <button id="refresh-history-btn" type="button" class="btn-secondary btn-compact">
+                Refresh
+              </button>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-tile">
+                <span class="stat-label">Completed</span>
+                <strong id="history-completed-stat" class="stat-value">0 / 100</strong>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Remaining</span>
+                <strong id="history-remaining-stat" class="stat-value">100</strong>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Progress</span>
+                <strong id="history-percent-stat" class="stat-value">0%</strong>
+              </div>
+            </div>
+
+            <div
+              id="journey-progress-track"
+              class="progress-track"
+              role="progressbar"
+              aria-valuenow="0"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-label="100-Day Challenge Progress"
+            >
+              <div id="journey-progress-fill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+
+            <p id="history-excluded-note" class="field-hint" hidden></p>
+            <p id="history-empty-note" class="field-hint" hidden>
+              No recordings archived yet. Upload Day 1 to start your 100-day journey.
+            </p>
+          </section>
+
+          <section class="card grid-card" aria-labelledby="grid-heading">
+            <div class="card-header">
+              <div>
+                <h3 id="grid-heading" class="card-title">100-Day Grid</h3>
+                <p class="card-subtitle">Tap any day to inspect recording and upload details.</p>
+              </div>
+            </div>
+
+            <div class="grid-legend" aria-label="Day status legend">
+              <span class="legend-item"><span class="legend-swatch swatch-completed"></span>Completed</span>
+              <span class="legend-item"><span class="legend-swatch swatch-missing"></span>Missing</span>
+              <span class="legend-item"><span class="legend-swatch swatch-upcoming"></span>Upcoming</span>
+              <span class="legend-item"><span class="legend-swatch swatch-test"></span>Test / Excluded</span>
+            </div>
+
+            <div id="journey-grid" class="journey-grid" role="list"></div>
+          </section>
+
+          <section id="day-details-card" class="card details-card" aria-labelledby="details-heading">
+            <div class="card-header">
+              <div>
+                <h3 id="details-heading" class="card-title">Day <span id="detail-day-number">1</span> Details</h3>
+                <p id="detail-source-note" class="card-subtitle">Select a day from the grid or timeline.</p>
+              </div>
+              <span id="detail-status-badge" class="status-pill status-pill-upcoming">Upcoming</span>
+            </div>
+
+            <dl class="detail-list">
+              <div class="detail-row">
+                <dt>Journal Day</dt>
+                <dd id="detail-journal-day">Day 1</dd>
+              </div>
+              <div class="detail-row">
+                <dt>Saved Filename</dt>
+                <dd id="detail-filename">—</dd>
+              </div>
+              <div class="detail-row">
+                <dt>Recording Date</dt>
+                <dd id="detail-recording-date">Not recorded</dd>
+              </div>
+              <div class="detail-row">
+                <dt>Upload Date &amp; Time</dt>
+                <dd id="detail-uploaded-at">—</dd>
+              </div>
+              <div class="detail-row">
+                <dt>File Size</dt>
+                <dd id="detail-file-size">—</dd>
+              </div>
+            </dl>
+
+            <div id="detail-classification-panel" class="detail-classification-panel" hidden>
+              <label for="detail-entry-type-select" class="day-selector-label">Entry Status</label>
+              <div class="detail-classification-row">
+                <select id="detail-entry-type-select" class="day-select">
+                  <option value="challenge">Completed (Challenge)</option>
+                  <option value="test">Test (Excluded from progress)</option>
+                  <option value="excluded">Excluded</option>
+                </select>
+                <button id="save-entry-type-btn" type="button" class="btn-secondary btn-compact">
+                  Save
+                </button>
+              </div>
+              <p id="detail-update-feedback" class="field-hint" hidden></p>
+            </div>
+          </section>
+
+          <section class="card timeline-card" aria-labelledby="timeline-heading">
+            <div class="card-header">
+              <div>
+                <h3 id="timeline-heading" class="card-title">Chronological Timeline</h3>
+                <p class="card-subtitle">Ordered by recording date when available, showing upload time separately.</p>
+              </div>
+            </div>
+
+            <p id="timeline-empty-note" class="field-hint" hidden>No uploaded or migrated recordings yet.</p>
+            <ol id="journey-timeline" class="timeline-list"></ol>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Local Wi-Fi Archive Sync &middot; Secure HTTPS Upload</p>
+    </footer>
+  </div>
+
+  <script src="/js/db.js" defer></script>
+  <script src="/js/app.js" defer></script>
+</body>
+</html>
